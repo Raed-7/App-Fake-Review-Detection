@@ -1,175 +1,84 @@
-<div align="center">
+# Fake review detection in English and Arabic
 
-# 🕵️ Bilingual Fake Review Detector
+Paste a product review, get back **Real** or **Fake** with a confidence score. English reviews go to a fine-tuned DistilBERT, Arabic reviews to a fine-tuned CamelBERT.
 
-### English & Arabic · Real-time Detection · Powered by Transformers
+**Live demo:** https://fake-review-detector-eajs.onrender.com
+(free hosting, so the first request after a quiet spell can take a minute while the models load)
 
-[![Live Demo](https://img.shields.io/badge/🚀_Live_Demo-Online-success?style=for-the-badge)](https://fake-review-detector-eajs.onrender.com/)
-[![Python](https://img.shields.io/badge/Python-3.10-blue?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
-[![FastAPI](https://img.shields.io/badge/FastAPI-009688?style=for-the-badge&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
-[![Hugging Face](https://img.shields.io/badge/🤗_Hugging_Face-Models-yellow?style=for-the-badge)](https://huggingface.co/raed-7)
-[![Render](https://img.shields.io/badge/Deployed_on-Render-46E3B7?style=for-the-badge&logo=render&logoColor=white)](https://render.com/)
+This is the deployed part of my final-year dissertation at the University of Leeds, *Detecting fake e-commerce reviews in English and Arabic using classical and transformer models*, which was graded First Class.
 
-**A FastAPI web application that classifies product reviews as `Fake` or `Real` in both English and Arabic, using fine-tuned transformer models.**
+## Results
 
-[🌐 **Try the Live App**](https://fake-review-detector-eajs.onrender.com/) · [📖 Documentation](#-api) · [🚀 Quick Start](#-run-locally)
+Trained and tested on about 42.1k labelled reviews across the two languages. Scores are macro-F1 on the held-out test sets.
 
-</div>
+| | English | Arabic |
+|---|---|---|
+| Best classical baseline (TF-IDF + Linear SVM), accuracy | 92.09% | 83.21% |
+| Best transformer, macro-F1 | **0.9813** (DistilBERT) | **0.8582** (CamelBERT) |
 
----
+The dissertation also compares Logistic Regression, Random Forest, BERT and AraBERT. Arabic was the harder task for every model, as the gap between the two columns shows.
 
-## ✨ Features
+## How it works
 
-- 🌍 **Bilingual support** — automatic English / Arabic routing via Unicode-script heuristic
-- 🎯 **High accuracy** — DistilBERT for English, CamelBERT-Mix for Arabic
-- ⚡ **Real-time inference** — models loaded once at startup for low latency
-- 📊 **Confidence scoring** — every prediction includes a transparent confidence value
-- 🎨 **Clean UI** — minimal static HTML frontend, no build step required
-- 🔍 **Health endpoint** — `/health` for deployment monitoring
-- ☁️ **Cloud-ready** — deployed on Render with models hosted on Hugging Face Hub
+1. `detect_language` counts characters in the Arabic Unicode blocks. If more than 15% of the text is Arabic, it is routed to the Arabic model.
+2. The matching tokenizer and model run on CPU (max 256 tokens for English, 128 for Arabic).
+3. Softmax over the two logits gives the label and its confidence.
 
----
+Both models are pulled from Hugging Face once at startup and kept in memory:
 
-## 🧠 Models
-
-| Language | Model | Hugging Face |
-|----------|-------|--------------|
-| 🇬🇧 English | DistilBERT (fine-tuned) | [`raed-7/fake-review-distilbert-en`](https://huggingface.co/raed-7/fake-review-distilbert-en) |
-| 🇸🇦 Arabic | CamelBERT-Mix (fine-tuned) | [`raed-7/fake-review-camelbert-ar`](https://huggingface.co/raed-7/fake-review-camelbert-ar) |
-
-Models are loaded remotely at application startup and cached for reuse.
-
----
-
-## 📁 Project Structure
+- [raed-7/fake-review-distilbert-en](https://huggingface.co/raed-7/fake-review-distilbert-en)
+- [raed-7/fake-review-camelbert-ar](https://huggingface.co/raed-7/fake-review-camelbert-ar)
 
 ```
-App-Fake-Review-Detection/
-├── app/
-│   ├── main.py              # FastAPI entrypoint
-│   ├── predictor.py         # Inference logic & language routing
-│   ├── schemas.py           # Pydantic request/response models
-│   └── static/
-│       └── index.html       # Frontend UI
-├── requirements.txt          # Python dependencies
-├── render.yaml               # Render deployment config
-├── runtime.txt               # Python version pin
-└── README.md
+app/
+  main.py        FastAPI app, routes, model loading on startup
+  predictor.py   language routing and inference
+  schemas.py     request and response models
+  static/        single-page frontend
+render.yaml      Render deployment config
 ```
 
----
+## API
 
-## 🚀 Run Locally
-
-### 1. Clone the repository
-
-```bash
-git clone https://github.com/Raed-7/App-Fake-Review-Detection.git
-cd App-Fake-Review-Detection
-```
-
-### 2. Install dependencies
-
-```bash
-pip install -r requirements.txt
-```
-
-### 3. Start the server
-
-```bash
-uvicorn app.main:app --reload
-```
-
-### 4. Open the app
-
-Navigate to **[http://127.0.0.1:8000](http://127.0.0.1:8000)** in your browser.
-
----
-
-## 🔌 API
-
-### `POST /predict`
-
-Submit a review and receive a classification.
-
-**Request body:**
+`POST /predict`
 
 ```json
-{
-  "text": "Best product ever!!! Amazing quality, fast shipping, 5 stars!!!"
-}
+{ "text": "Best product ever!!! Amazing quality, fast shipping, 5 stars!!!" }
 ```
 
-**Response:**
+returns
 
 ```json
 {
   "label": "Fake",
   "confidence": 99.9,
-  "language": "English",
-  "model": "DistilBERT",
-  "processing_time_ms": 1247
+  "model_used": "DistilBERT (distilbert-base-uncased)",
+  "language": "english",
+  "processing_time_ms": 1247.0
 }
 ```
 
-### `GET /health`
+Empty text or text over 5,000 characters gets a 422.
 
-Returns model-load status for deployment health checks.
+`GET /health` returns `{"status": "ok", "models_loaded": true}`.
 
-```json
-{
-  "status": "ok",
-  "models_loaded": true
-}
+## Run it locally
+
+Python 3.10.
+
+```bash
+git clone https://github.com/Raed-7/App-Fake-Review-Detection.git
+cd App-Fake-Review-Detection
+pip install -r requirements.txt
+uvicorn app.main:app --reload
 ```
 
----
+Then open http://127.0.0.1:8000. The first start downloads both models (a few hundred MB each).
 
-## 🌐 Live Demo
+## Limits
 
-Try the deployed application here:
+- The language check is a character ratio, so heavily mixed English/Arabic text can go to the wrong model.
+- The models learned from the patterns in the training data. A well-written fake review that looks like a real one will get through.
+- Only the two transformer models are deployed. The classical baselines stayed in the research code.
 
-### 👉 **[https://fake-review-detector-eajs.onrender.com/](https://fake-review-detector-eajs.onrender.com/)**
-
-
----
-
-## 🛠️ Tech Stack
-
-| Layer | Technology |
-|-------|------------|
-| Backend | FastAPI, Uvicorn |
-| ML / NLP | Transformers, PyTorch, scikit-learn |
-| Frontend | Static HTML / CSS / JS |
-| Deployment | Render |
-| Model Hosting | Hugging Face Hub |
-
----
-
-## 📚 Research Context
-
-This application is the deployment artefact of a final-year BSc dissertation at the **University of Leeds**:
-
-> *Detecting Fake E-Commerce Reviews in English and Arabic Using Classical and Transformer Models* (2025/26)
-
-The accompanying research compares classical TF-IDF baselines (Logistic Regression, Linear SVM, Random Forest) against fine-tuned transformer models (BERT, DistilBERT, CamelBERT, AraBERT) on bilingual fake review detection.
-
-**Key results:**
-- DistilBERT (English): macro-F1 = **0.9813**
-- CamelBERT (Arabic): macro-F1 = **0.8582**
-
----
-
-## 👤 Author
-
-**Raed Alshammari**
-BSc Computer Science with Artificial Intelligence
-University of Leeds, 2025/26
-
----
-
-<div align="center">
-
-⭐ **If you found this useful, please consider starring the repository!**
-
-</div>
+Raed Alshammari · [LinkedIn](https://www.linkedin.com/in/raed-alshammari-44b78325a)
