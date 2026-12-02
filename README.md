@@ -9,14 +9,14 @@ This is the deployed part of my final-year dissertation at the University of Lee
 
 ## Results
 
-Trained and tested on about 42.1k labelled reviews across the two languages. Scores are macro-F1 on the held-out test sets.
+Trained and tested on about 42.1k labelled reviews across the two languages. Scores are on the held-out test sets.
 
 | | English | Arabic |
 |---|---|---|
 | Best classical baseline (TF-IDF + Linear SVM), accuracy | 92.09% | 83.21% |
 | Best transformer, macro-F1 | **0.9813** (DistilBERT) | **0.8582** (CamelBERT) |
 
-The dissertation also compares Logistic Regression, Random Forest, BERT and AraBERT. Arabic was the harder task for every model, as the gap between the two columns shows.
+The dissertation also compares Logistic Regression, Random Forest, BERT and AraBERT. Arabic was the harder task, as the gap between the two columns shows.
 
 ## How it works
 
